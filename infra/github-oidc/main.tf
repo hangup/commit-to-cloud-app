@@ -87,6 +87,38 @@ resource "aws_iam_role_policy" "pull_request_role" {
   })
 }
 
+# 4. One role per GitHub environment. A job that declares `environment: prod`
+#    gets a token with sub "repo:<repo>:environment:prod".
+module "deploy_role" {
+  for_each          = toset(["dev", "prod"])
+  source            = "../modules/github-oidc-role"
+  name              = "GitHubDeploy-${each.key}"
+  description       = "Deploys the ${each.key} environment from ${var.github_org}/${var.github_repo}"
+  oidc_provider_arn = local.oidc_provider_arn
+  github            = local.github
+  subjects          = ["environment:${each.key}"]
+}
+
+# Each environment role can only use its own environment's state.
+resource "aws_iam_role_policy" "deploy_role" {
+  for_each = module.deploy_role
+  name     = "DeployWithTerraform"
+  role     = each.value.name
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      { Sid = "AssumeTerraformDeployRole", Effect = "Allow", Action = "sts:AssumeRole", Resource = local.deploy_role_arn },
+      { Sid = "ListOwnState", Effect = "Allow", Action = "s3:ListBucket", Resource = local.state_bucket_arn,
+      Condition = { StringLike = { "s3:prefix" = ["app/${each.key}/*", "env:/*"] } } },
+      { Sid = "UseOwnState", Effect = "Allow", Action = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"], Resource = "${local.state_bucket_arn}/app/${each.key}/*" },
+    ]
+  })
+}
+
+output "github_deploy_role_arns" {
+  value = { for env, role in module.deploy_role : env => role.arn }
+}
+
 output "github_actions_role_arn" {
   value = module.github_actions_role.arn
 }
