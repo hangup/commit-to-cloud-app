@@ -8,7 +8,7 @@ on:
 permissions:
   id-token: write
   contents: read
-  # 🎯 CHALLENGE: the "Post plan" step needs one more permission. Which one?
+  pull-requests: write # 🎯 CHALLENGE: the "Post plan" step needs one more permission. Which one?
 
 jobs:
   test:
@@ -84,3 +84,16 @@ jobs:
       # 🎯 CHALLENGE: post plan.txt as a comment on the pull request.
       #    Hint: actions/github-script@v9 gives you an authenticated `github` client.
       # - name: Post plan
+      # ✅ Post the plan on the pull request so reviewers see exactly what will change.
+      - name: Post plan
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const fs = require('fs');
+            const plan = fs.readFileSync('plan.txt', 'utf8').slice(0, 60000);
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: `### terraform plan (dev)\n\n<details><summary>Show changes</summary>\n\n\`\`\`\n${plan}\n\`\`\`\n</details>`,
+            });
