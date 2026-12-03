@@ -24,15 +24,6 @@ jobs:
     with:
       environment: dev
 
-  # 🎯 CHALLENGE: add a "prod" job that
-  #    - only runs after dev succeeds
-  #    - uses the "prod" GitHub environment (so it waits for approval)
-jobs:
-  dev:
-    uses: ./.github/workflows/_deploy-stage.yml
-    with:
-      environment: dev
-
   prod:
     needs: dev
     uses: ./.github/workflows/_deploy-stage.yml
